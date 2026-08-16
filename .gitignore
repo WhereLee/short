@@ -1,0 +1,25 @@
+# Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+factorypath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 日志与产物
+*.log
+logs/
+k6/codes.csv
+tools/click_logs.csv
+jfr/

@@ -1,0 +1,40 @@
+# Prometheus 告警规则（D:\tools\prometheus\rules.yml）
+# 覆盖：布隆过滤器命中率、Stream 消费滞后、读/写链路 p99 三大瓶颈信号
+groups:
+  - name: shortlink
+    rules:
+      - alert: BloomPassRateLow
+        expr: shortlink_bloom_pass_rate < 0.95
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "布隆过滤器判定通过率低于 95%（当前 {{ $value }}）"
+          description: "通过率异常下降说明误判率激增或数据预置异常，读链路穿透将放大 DB 压力"
+
+      - alert: StreamLagHigh
+        expr: shortlink_stream_lag > 1000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "click-stream 消费滞后超过 1000 条（当前 {{ $value }}）"
+          description: "生产快于消费，点击日志延迟落库，需检查消费者线程与 DB 批量写入"
+
+      - alert: RedirectP99High
+        expr: histogram_quantile(0.99, rate(shortlink_redirect_seconds_bucket[2m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "读链路 p99 超过 50ms（当前 {{ $value }}s）"
+          description: "重定向尾延迟恶化，按 traceId 关联 Zipkin 定位是 Redis 还是 MySQL 耗时"
+
+      - alert: CreateP99High
+        expr: histogram_quantile(0.99, rate(shortlink_create_seconds_bucket[2m])) > 0.02
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "写链路 p99 超过 20ms（当前 {{ $value }}s）"
+          description: "生成短链尾延迟恶化，检查布隆过滤器同步置位与 MySQL 写入"
