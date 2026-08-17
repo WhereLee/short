@@ -11,9 +11,12 @@ public enum ErrorCode {
 
     PARAM_ERROR(1000, "请求参数不合法", 400),
     URL_INVALID(1001, "链接格式不合法", 400),
+    URL_SSRF_BLOCKED(1003, "链接目标地址不合法（禁止内网地址）", 400),
     SHORT_CODE_NOT_FOUND(2001, "短码不存在", 404),
     RATE_LIMITED(2002, "请求过于频繁，请稍后再试", 429),
     SHORT_CODE_CONFLICT(2003, "短码冲突，请重试", 409),
+    URL_BLOCKED(2004, "链接域名已被平台封禁", 403),
+    UNAUTHORIZED(1002, "无效的 API Key", 401),
     SYSTEM_ERROR(9000, "系统繁忙，请稍后再试", 500);
 
     private final int code;

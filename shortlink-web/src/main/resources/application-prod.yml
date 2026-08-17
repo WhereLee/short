@@ -1,0 +1,14 @@
+# 生产环境配置（通过 --spring.profiles.active=prod 激活）
+# 覆盖 dev 默认值，收紧安全策略
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 生产环境仅暴露只读端点，隐藏 heapdump/loggers/env（防信息泄露）
+        include: health,info,metrics,prometheus
+
+logging:
+  level:
+    com.shortlink: warn
+    com.baomidou.mybatisplus: error

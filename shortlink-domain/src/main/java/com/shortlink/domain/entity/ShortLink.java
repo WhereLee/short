@@ -12,8 +12,8 @@ import java.time.LocalDateTime;
 
 /**
  * 短链映射实体。
- * <p>约束：{@code short_code} 唯一索引（防重复生成）；{@code origin_url} 查询走普通索引。
- * 业务上短链一旦生成不可变更（删除需走管理端逻辑，本平台暂不提供）。</p>
+ * <p>约束：{@code short_code} 唯一索引（防重复生成）；{@code url_hash} 唯一索引（去重模式下的幂等键）。
+ * 支持过期时间（{@code expireTime}，NULL=永不过期）与逻辑删除（{@code isDeleted}）。</p>
  */
 @Data
 @Builder
@@ -29,11 +29,20 @@ public class ShortLink {
     /** Base62 短码，唯一索引 */
     private String shortCode;
 
-    /** MD5(originUrl)，唯一索引（并发幂等：同一长链只生成一条短链） */
+    /** 去重键：去重模式下为 MD5(originUrl)；关闭去重时为 MD5(originUrl + "#" + id)，仅作为占位 */
     private String urlHash;
 
     /** 原始长链接 */
     private String originUrl;
+
+    /** 过期时间，NULL 表示永不过期 */
+    private LocalDateTime expireTime;
+
+    /** 逻辑删除标记：0=正常，1=已删除（布隆过滤器不支持删除，靠 DB 过滤兼容） */
+    private Integer isDeleted;
+
+    /** 创建者 API Key ID（关联 t_api_key.id，NULL 表示系统/预置数据创建） */
+    private Long apiKeyId;
 
     /** 创建时间（由数据库 CURRENT_TIMESTAMP 兜底） */
     private LocalDateTime createTime;

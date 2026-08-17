@@ -32,7 +32,8 @@ public class AsyncPoolConfig {
         executor.setMaxPoolSize(config.getMaxPoolSize());
         executor.setQueueCapacity(config.getQueueCapacity());
         executor.setThreadNamePrefix(config.getThreadNamePrefix());
-        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.setWaitForTasksToCompleteOnShutdown(true);  // 优雅关闭：等待队列中的任务完成
+        executor.setAwaitTerminationSeconds(30);              // 最多等待 30 秒
         executor.setRejectedExecutionHandler((runnable, pool) -> {
             metrics.recordClickDropped();
         });

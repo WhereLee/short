@@ -75,6 +75,9 @@ management:
 
 # 业务配置（全部可调，禁止硬编码）
 shortlink:
+  # 同一长链是否复用已生成短码（幂等去重）。
+  # trade-off：开启省存储但点击统计归属混淆、链接无所有权；关闭则每次创建新码
+  dedup-by-url: true
   snowflake:
     data-center-id: 1
     worker-id: 1
@@ -86,6 +89,10 @@ shortlink:
   bloom-filter:
     expected-insertions: 10000000
     false-probability: 0.01
+    rebuild:
+      enabled: true
+      # 低峰期整体重建，清除已删除/已过期短码的残留置位（BF 不支持删除）
+      cron: 0 0 3 * * *
   slow-call:
     read-threshold-ms: 50
     write-threshold-ms: 20

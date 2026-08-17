@@ -38,6 +38,12 @@ public class ShortLinkProperties {
     /** 短链对外访问基址（拼接 shortUrl 用） */
     private String baseUrl = "http://localhost:8081";
 
+    /**
+     * 是否按长链去重（同一长链复用已生成的短码）。
+     * 关闭后每次创建生成新码：代价是存储冗余，收益是点击统计归属清晰、链接所有权明确。
+     */
+    private boolean dedupByUrl = true;
+
     @Data
     public static class Snowflake {
         /** 数据中心 ID [0, 31] */
@@ -64,6 +70,16 @@ public class ShortLinkProperties {
         private long expectedInsertions = 10_000_000;
         /** 误判率（越低占用内存越大，防穿透场景 0.01 足够） */
         private double falseProbability = 0.01;
+        /** 定时重建（清除已删除/已过期短码的残留置位，BF 不支持删除） */
+        private Rebuild rebuild = new Rebuild();
+    }
+
+    @Data
+    public static class Rebuild {
+        /** 是否启用定时重建 */
+        private boolean enabled = true;
+        /** 重建 cron（默认每天凌晨3点低峰期） */
+        private String cron = "0 0 3 * * *";
     }
 
     @Data

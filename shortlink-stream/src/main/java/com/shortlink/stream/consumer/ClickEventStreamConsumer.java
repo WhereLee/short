@@ -151,7 +151,7 @@ public class ClickEventStreamConsumer implements SmartLifecycle {
         }
     }
 
-    /** pending 恢复：XCLAIM idle 超时消息 → 重试落库；超重试上限转死信 */
+    /** pending 恢复：XCLAIM idle 超时消息 → 重试落库；超重试上限携完整消息体转死信 */
     private void recoverPending(String consumerName) {
         try {
             PendingMessagesSummary summary = redisTemplate.opsForStream()
@@ -162,16 +162,16 @@ public class ClickEventStreamConsumer implements SmartLifecycle {
             PendingMessages pending = redisTemplate.opsForStream()
                     .pending(RedisKeys.CLICK_STREAM, RedisKeys.CLICK_STREAM_GROUP, Range.unbounded(), 100L);
             List<String> claimIds = new ArrayList<>();
+            List<String> dlqIds = new ArrayList<>();
             for (PendingMessage message : pending) {
                 if (message.getTotalDeliveryCount() > config.getMaxRetry()) {
-                    // 重试超限：转死信后 ACK
-                    redisTemplate.opsForStream().add(RedisKeys.CLICK_STREAM_DLQ, Map.of("origin", RedisKeys.CLICK_STREAM));
-                    redisTemplate.opsForStream().acknowledge(RedisKeys.CLICK_STREAM, RedisKeys.CLICK_STREAM_GROUP, message.getIdAsString());
-                    log.warn("message moved to DLQ after {} deliveries: id={}", message.getTotalDeliveryCount(), message.getIdAsString());
+                    dlqIds.add(message.getIdAsString());
                 } else {
                     claimIds.add(message.getIdAsString());
                 }
             }
+            // 重试超限：携完整消息体转死信流（保留现场，支持事后复盘与重放）后 ACK
+            moveToDlq(consumerName, dlqIds);
             if (claimIds.isEmpty()) {
                 return;
             }
@@ -194,6 +194,35 @@ public class ClickEventStreamConsumer implements SmartLifecycle {
         } catch (Exception e) {
             // 恢复失败不中断主循环（下轮再试）
             log.warn("recover pending failed: {}", e.getMessage());
+        }
+    }
+    
+    /**
+     * 将重试超限的消息转入死信流：先 XCLAIM 取回完整 record，
+     * 连同原始字段、原流消息 ID 一起写入 DLQ，再从主流 ACK 移除。
+     * 死信保留完整现场，支持事后复盘与重放（旧实现只写 origin 标记导致消息体丢失）。
+     */
+    private void moveToDlq(String consumerName, List<String> dlqIds) {
+        if (dlqIds.isEmpty()) {
+            return;
+        }
+        // minIdle=0：无条件认领（这些消息即将被丢弃，不受 claimIdleMs 限制）
+        List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream().claim(
+                RedisKeys.CLICK_STREAM, RedisKeys.CLICK_STREAM_GROUP, consumerName,
+                XClaimOptions.minIdle(Duration.ZERO).ids(dlqIds.toArray(new String[0])));
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        for (MapRecord<String, Object, Object> record : records) {
+            Map<String, String> body = new java.util.LinkedHashMap<>();
+            record.getValue().forEach((k, v) -> body.put(String.valueOf(k), String.valueOf(v)));
+            body.put("originStream", RedisKeys.CLICK_STREAM);
+            body.put("originId", record.getId().getValue());
+            redisTemplate.opsForStream().add(RedisKeys.CLICK_STREAM_DLQ, body);
+            redisTemplate.opsForStream().acknowledge(RedisKeys.CLICK_STREAM, RedisKeys.CLICK_STREAM_GROUP,
+                    record.getId().getValue());
+            log.warn("message moved to DLQ with payload: originId={}, clickId={}",
+                    record.getId().getValue(), body.get("clickId"));
         }
     }
 

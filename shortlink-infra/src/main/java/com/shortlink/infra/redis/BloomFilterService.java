@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RBloomFilter;
 import org.redisson.api.RedissonClient;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -36,6 +37,7 @@ public class BloomFilterService {
     private final RedissonClient redissonClient;
     private final ShortLinkProperties properties;
     private final ShortLinkMapper shortLinkMapper;
+    private final StringRedisTemplate stringRedisTemplate;
 
     private RBloomFilter<String> bloomFilter;
 
@@ -81,6 +83,59 @@ public class BloomFilterService {
 
     public void add(String shortCode) {
         bloomFilter.add(shortCode);
+    }
+
+    /**
+     * 定时重建：清除已删除/已过期短码的残留置位（BF 不支持删除，只能整体重建）。
+     *
+     * <p>方案：临时 key 全量构建活跃短码 → RENAME 原子替换正式 key，
+     * 重建期间读链路照常命中旧 BF，零不可用窗口（区别于启动自愈的 in-place 重建）。
+     * 窗口期内新创建的短链在替换后补置位，避免丢失。</p>
+     */
+    public synchronized void scheduledRebuild() {
+        long start = System.currentTimeMillis();
+        String tempKey = RedisKeys.BLOOM_FILTER + ":rebuild";
+        // 重建起点快照（按时间而非 id：雪花 id 非单调递增，不能做 keyset 分页）
+        java.time.LocalDateTime rebuildStart = java.time.LocalDateTime.now();
+
+        RBloomFilter<String> temp = redissonClient.getBloomFilter(tempKey);
+        temp.delete(); // 清理上次未完成的残留
+        ShortLinkProperties.BloomFilter config = properties.getBloomFilter();
+        temp.tryInit(config.getExpectedInsertions(), config.getFalseProbability());
+
+        long loaded = 0;
+        for (long offset = 0; ; offset += REBUILD_PAGE_SIZE) {
+            List<ShortLink> page = shortLinkMapper.selectList(
+                    Wrappers.<ShortLink>lambdaQuery()
+                            .select(ShortLink::getShortCode)
+                            .eq(ShortLink::getIsDeleted, 0)
+                            .and(w -> w.isNull(ShortLink::getExpireTime)
+                                    .or().gt(ShortLink::getExpireTime, rebuildStart))
+                            .last("LIMIT " + offset + ", " + REBUILD_PAGE_SIZE));
+            if (page.isEmpty()) {
+                break;
+            }
+            for (ShortLink link : page) {
+                temp.add(link.getShortCode());
+            }
+            loaded += page.size();
+        }
+
+        // RENAME 原子替换（覆盖旧 key），Java 侧 bloomFilter 引用按 key 名操作，无需重绑定
+        stringRedisTemplate.rename(tempKey, RedisKeys.BLOOM_FILTER);
+
+        // 补齐重建窗口期内新创建的短链（创建时置位在旧 BF，已被替换丢弃）
+        int patched = 0;
+        for (ShortLink link : shortLinkMapper.selectList(
+                Wrappers.<ShortLink>lambdaQuery()
+                        .select(ShortLink::getShortCode)
+                        .ge(ShortLink::getCreateTime, rebuildStart)
+                        .eq(ShortLink::getIsDeleted, 0))) {
+            bloomFilter.add(link.getShortCode());
+            patched++;
+        }
+        log.info("bloom filter scheduled rebuild done: entries={}, patched={}, costMs={}",
+                loaded, patched, System.currentTimeMillis() - start);
     }
 
     /**

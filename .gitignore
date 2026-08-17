@@ -23,3 +23,6 @@ logs/
 k6/codes.csv
 tools/click_logs.csv
 jfr/
+
+# Redis
+dump.rdb

@@ -4,12 +4,15 @@ groups:
   - name: shortlink
     rules:
       - alert: BloomPassRateLow
-        expr: shortlink_bloom_pass_rate < 0.95
+        # 样本量门槛：pass_rate 是启动以来累计比值，低样本时失真（冷启动一条 404 探针即可拉到 0），
+        # 必须累计判定超过 1000 次才允许告警，避免误报。
+        # 注意：Gauge 型指标的 _total 后缀会被 Prometheus registry 去除，暴露名为 shortlink_bloom_check
+        expr: shortlink_bloom_pass_rate < 0.95 and shortlink_bloom_check > 1000
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "布隆过滤器判定通过率低于 95%（当前 {{ $value }}）"
+          summary: "布隆过滤器判定通过率低于 95%（当前 {{ $value }}，样本 {{ $labels }}）"
           description: "通过率异常下降说明误判率激增或数据预置异常，读链路穿透将放大 DB 压力"
 
       - alert: StreamLagHigh

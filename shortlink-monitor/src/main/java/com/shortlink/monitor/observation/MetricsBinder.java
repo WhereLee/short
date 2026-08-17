@@ -29,6 +29,7 @@ public class MetricsBinder {
     @PostConstruct
     public void bind() {
         metrics.bindBloomPassRate(bloomFilterService::passRate);
+        // 样本量指标：告警规则 BloomPassRateLow 的样本门槛依赖它，漏绑会导致告警永远不触发
         metrics.bindBloomCheckTotal(bloomFilterService::getContainsTotal);
         metrics.bindRateLimitRejected(rateLimiter::getRejectedTotal);
         metrics.bindRedisBlockedClients(this::sampleBlockedClients);

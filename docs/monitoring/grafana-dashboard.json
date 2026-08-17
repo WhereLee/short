@@ -190,8 +190,8 @@
       "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
       "targets": [
         {
-          "expr": "rate(shortlink_rate_limit_rejected_total[1m])",
-          "legendFormat": "rejected/s",
+          "expr": "clamp_min(shortlink_rate_limit_rejected - (shortlink_rate_limit_rejected offset 1m), 0)",
+          "legendFormat": "rejected/min",
           "refId": "A"
         }
       ],

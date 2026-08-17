@@ -21,4 +21,18 @@ class ShortCodeValidatorTest {
     void invalidCodes(String code) {
         assertThat(ShortCodeValidator.isValid(code)).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"shop", "MySale2026", "0123456789ab"})
+    @DisplayName("合法自定义短码：4-12 位 Base62")
+    void validCustomCodes(String code) {
+        assertThat(ShortCodeValidator.isValidCustomCode(code)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "ab", "abc", "shop-1", "0123456789abc"})
+    @DisplayName("非法自定义短码：过短（防抢注）或非法字符/超长")
+    void invalidCustomCodes(String code) {
+        assertThat(ShortCodeValidator.isValidCustomCode(code)).isFalse();
+    }
 }

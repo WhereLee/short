@@ -22,16 +22,16 @@ public class ShortLinkMetrics {
 
     /** 布隆过滤器命中率（判定"可能存在"的比例） */
     public static final String METRIC_BLOOM_PASS_RATE = "shortlink_bloom_pass_rate";
-    /** 布隆过滤器判定次数 */
-    public static final String METRIC_BLOOM_CHECK_TOTAL = "shortlink_bloom_check_total";
+    /** 布隆过滤器判定次数（Gauge；注意 Prometheus 会去除 Gauge 的 _total 后缀，暴露名为 shortlink_bloom_check） */
+    public static final String METRIC_BLOOM_CHECK_TOTAL = "shortlink_bloom_check";
     /** 穿透到 DB 的请求总数 */
     public static final String METRIC_CACHE_PENETRATION_TOTAL = "shortlink_cache_penetration_total";
     /** Redis Stream 消费滞后（XPENDING 数量） */
     public static final String METRIC_STREAM_LAG = "shortlink_stream_lag";
     /** Redis 阻塞客户端数（INFO clients.blocked_clients，持续 >0 说明命令阻塞/连接等待） */
     public static final String METRIC_REDIS_BLOCKED_CLIENTS = "shortlink_redis_blocked_clients";
-    /** 限流拒绝总数 */
-    public static final String METRIC_RATE_LIMIT_REJECTED_TOTAL = "shortlink_rate_limit_rejected_total";
+    /** 限流拒绝总数（Gauge；同上，暴露名为 shortlink_rate_limit_rejected） */
+    public static final String METRIC_RATE_LIMIT_REJECTED_TOTAL = "shortlink_rate_limit_rejected";
     /** 点击事件异步队列溢出丢弃总数 */
     public static final String METRIC_CLICK_DROPPED_TOTAL = "shortlink_click_dropped_total";
     /** 点击事件消费失败总数 */

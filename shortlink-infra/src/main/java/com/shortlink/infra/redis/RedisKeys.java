@@ -23,10 +23,10 @@ public final class RedisKeys {
     /** 每分钟 TopK 排行榜（ZSet） */
     public static final String TOPK_MINUTE = "shortlink:top10:minute";
 
-    /** 写接口令牌桶 key */
+    /** 写接口令牌桶 key（全局默认） */
     public static final String RATE_BUCKET_WRITE = "shortlink:rate:write";
 
-    /** 读接口令牌桶 key */
+    /** 读接口令牌桶 key（全局默认） */
     public static final String RATE_BUCKET_READ = "shortlink:rate:read";
 
     private RedisKeys() {
@@ -34,5 +34,15 @@ public final class RedisKeys {
 
     public static String shortLinkKey(String shortCode) {
         return SHORT_LINK_PREFIX + shortCode;
+    }
+
+    /** 按 API Key ID 的写限流桶 key */
+    public static String rateWriteKey(Long apiKeyId) {
+        return "shortlink:rate:write:" + apiKeyId;
+    }
+
+    /** 按 API Key ID 的读限流桶 key */
+    public static String rateReadKey(Long apiKeyId) {
+        return "shortlink:rate:read:" + apiKeyId;
     }
 }
